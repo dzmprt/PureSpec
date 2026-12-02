@@ -10,7 +10,7 @@ PureSpec is a minimalist implementation of the Specification pattern for creatin
 ## Features
 
 - Expression-based specifications.
-- Rule composition with `And`, `Or`, `AndNot`, `OrNot`, and `Not`.
+- Rule composition with `And`, `Or`, `AndNot`, `OrNot`, `Not`, `AndAll`, `OrAll`.
 - Rule checks.
 - Reusable projections.
 - Expressions compatible with LINQ and Entity Framework Core.
@@ -20,7 +20,7 @@ PureSpec is a minimalist implementation of the Specification pattern for creatin
 ### Installation
 
 ```bash
-dotnet add package PureSpec --version 0.0.1-alpha-7
+dotnet add package PureSpec --version 0.0.1-rc
 ```
 
 **Create a rule from an expression:**
@@ -129,6 +129,11 @@ public sealed record BookDto(string Title);
 
 A specification projection exposes both `Predicate` and `Selector` expressions. Use `CompilePredicate` and `CompileSelector` for in-memory evaluation, or pass the expressions directly to LINQ providers.
 
+When the rules are available as a collection, use `Specification<TEntity>.AndAll(rules)` or
+`Specification<TEntity>.OrAll(rules)` to build a balanced composition in one pass over the collection.
+Both methods evaluate rules in enumeration order and short-circuit. For an empty collection,
+`AndAll` matches every entity and `OrAll` matches none.
+
 ### LINQ queries
 
 Use `Predicate` with `IQueryable<TEntity>` and compose sorting and paging with standard LINQ operators:
@@ -145,7 +150,7 @@ var books = await dbContext.Books
     .ToArrayAsync(cancellationToken);
 ```
 
-The expression remains available to the query provider, so Entity Framework Core can translate it to SQL. For in-memory collections, use `ToFunc()` or compile the predicate:
+The expression remains available to the query provider, so Entity Framework Core can translate it to SQL. For in-memory collections, use `ToFunc()` to reuse the compiled delegate and take advantage of shared rules in a composition:
 
 ```csharp
 var books = allBooks.Where(specification.ToFunc()).ToArray();

@@ -12,6 +12,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-    <PackageReference Include="PureSpec" />
-  </ItemGroup>
+        <ProjectReference Include="../../../src/PureSpec/PureSpec.csproj" />
+    </ItemGroup>
 </Project>

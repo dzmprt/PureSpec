@@ -4,7 +4,7 @@
     </Folder>
     <Folder Name="/samples/">
         <Project Path="samples/VerySimpleSample/VerySimpleSample.csproj" />
-      <Project Path="samples/ConsoleSample/ConsoleSample.csproj" />
+        <Project Path="samples/ConsoleSample/ConsoleSample.csproj" />
     </Folder>
     <Folder Name="/tests/">
         <Project Path="tests/PureSpec.Tests/PureSpec.Tests.csproj" />

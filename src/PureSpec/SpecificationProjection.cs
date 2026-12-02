@@ -9,6 +9,9 @@ namespace PureSpec;
 /// <typeparam name="TResult">The projected result type.</typeparam>
 public class SpecificationProjection<TEntity, TResult> : ISpecificationProjection<TEntity, TResult>
 {
+    private readonly Specification<TEntity>? _specification;
+    private readonly Expression<Func<TEntity, bool>>? _predicate;
+
     /// <summary>
     /// Gets the expression that selects the result.
     /// </summary>
@@ -17,23 +20,39 @@ public class SpecificationProjection<TEntity, TResult> : ISpecificationProjectio
     /// <summary>
     /// Gets the expression that filters entities.
     /// </summary>
-    public Expression<Func<TEntity, bool>> Predicate { get; }
+    public Expression<Func<TEntity, bool>> Predicate => _specification?.Predicate ?? _predicate!;
 
-    private readonly Lazy<Func<TEntity, bool>> _compiledPredicateFunc;
+    private Func<TEntity, bool>? _compiledPredicate;
 
     /// <summary>
     /// Gets the compiled filtering delegate.
     /// </summary>
     /// <returns>A delegate that evaluates the filter.</returns>
-    public Func<TEntity, bool> CompilePredicate() => _compiledPredicateFunc.Value;
+    public Func<TEntity, bool> CompilePredicate() => _specification?.ToFunc()
+        ?? Volatile.Read(ref _compiledPredicate) ?? CachePredicate();
 
-    private readonly Lazy<Func<TEntity, TResult>> _compiledSelectorFunc;
+    private Func<TEntity, TResult>? _compiledSelector;
 
     /// <summary>
     /// Gets the compiled projection delegate.
     /// </summary>
     /// <returns>A delegate that creates the projected result.</returns>
-    public Func<TEntity, TResult> CompileSelector() => _compiledSelectorFunc.Value;
+    public Func<TEntity, TResult> CompileSelector() =>
+        Volatile.Read(ref _compiledSelector) ?? CacheSelector();
+
+    private Func<TEntity, bool> CachePredicate()
+    {
+        var compiled = ExpressionCompilationCache<TEntity, bool>.Get(_predicate!).Compiled;
+        Volatile.Write(ref _compiledPredicate, compiled);
+        return compiled;
+    }
+
+    private Func<TEntity, TResult> CacheSelector()
+    {
+        var compiled = ExpressionCompilationCache<TEntity, TResult>.Get(Selector).Compiled;
+        Volatile.Write(ref _compiledSelector, compiled);
+        return compiled;
+    }
 
     /// <summary>
     /// Initializes a specification projection.
@@ -48,9 +67,24 @@ public class SpecificationProjection<TEntity, TResult> : ISpecificationProjectio
         ArgumentNullException.ThrowIfNull(selector, nameof(selector));
 
         Selector = selector;
-        Predicate = specification.Predicate;
-        _compiledPredicateFunc = new Lazy<Func<TEntity, bool>>(() => Predicate.Compile());
-        _compiledSelectorFunc = new Lazy<Func<TEntity, TResult>>(() => Selector.Compile());
+        if (specification.GetType() == typeof(Specification<TEntity>))
+        {
+            _specification = (Specification<TEntity>)specification;
+        }
+        else
+        {
+            var predicate = specification.Predicate;
+            // A derived class can supply a different predicate through ISpecification.
+            if (specification is Specification<TEntity> native && ReferenceEquals(native.Predicate, predicate))
+            {
+                _specification = native;
+            }
+            else
+            {
+                _predicate = predicate;
+            }
+        }
+
     }
 
     /// <summary>
@@ -66,8 +100,6 @@ public class SpecificationProjection<TEntity, TResult> : ISpecificationProjectio
         ArgumentNullException.ThrowIfNull(selector, nameof(selector));
 
         Selector = selector;
-        Predicate = predicate;
-        _compiledPredicateFunc = new Lazy<Func<TEntity, bool>>(() => Predicate.Compile());
-        _compiledSelectorFunc = new Lazy<Func<TEntity, TResult>>(() => Selector.Compile());
+        _predicate = predicate;
     }
 }

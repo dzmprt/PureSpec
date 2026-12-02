@@ -16,10 +16,33 @@ public static class DependencyInjection
     /// <returns><see cref="IServiceProvider"/></returns>
     public static IServiceCollection AddPersistenceServices(this IServiceCollection services)
     {
-        var connection = new SqliteConnection("Data Source=:memory:");
-        connection.Open();
-        return services.AddDbContext<DbContext, ApplicationDbContext>(
-            options => options.UseSqlite(connection));
+        return services
+            .AddSingleton<InMemoryDatabase>()
+            .AddDbContext<DbContext, ApplicationDbContext>((provider, options) =>
+                options.UseSqlite(provider.GetRequiredService<InMemoryDatabase>().ConnectionString));
+    }
 
+    private sealed class InMemoryDatabase : IDisposable
+    {
+        private readonly SqliteConnection _keepAliveConnection;
+
+        public InMemoryDatabase()
+        {
+            ConnectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = $"Books-{Guid.NewGuid():N}",
+                Mode = SqliteOpenMode.Memory,
+                Cache = SqliteCacheMode.Shared,
+                Pooling = false
+            }.ToString();
+
+            // SQLite keeps the named database alive while at least one connection is open.
+            _keepAliveConnection = new SqliteConnection(ConnectionString);
+            _keepAliveConnection.Open();
+        }
+
+        public string ConnectionString { get; }
+
+        public void Dispose() => _keepAliveConnection.Dispose();
     }
 }

@@ -36,6 +36,17 @@ public interface ISpecification<TEntity>
     ISpecification<TEntity> Or(ISpecification<TEntity> other);
 
     /// <summary>
+    /// Combines this rule with the negation of another rule using logical OR.
+    /// </summary>
+    /// <param name="other">The rule to negate and combine with this rule.</param>
+    /// <returns>A specification that satisfies this rule or not the other rule.</returns>
+    ISpecification<TEntity> OrNot(ISpecification<TEntity> other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return Or(other.Not());
+    }
+
+    /// <summary>
     /// Creates a specification that negates this rule.
     /// </summary>
     /// <returns>A specification with the negated rule.</returns>
@@ -47,6 +58,17 @@ public interface ISpecification<TEntity>
     /// <param name="other">The rule to combine with this rule.</param>
     /// <returns>A specification that satisfies both rules.</returns>
     ISpecification<TEntity> And(ISpecification<TEntity> other);
+
+    /// <summary>
+    /// Combines this rule with the negation of another rule using logical AND.
+    /// </summary>
+    /// <param name="other">The rule to negate and combine with this rule.</param>
+    /// <returns>A specification that satisfies this rule and not the other rule.</returns>
+    ISpecification<TEntity> AndNot(ISpecification<TEntity> other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return And(other.Not());
+    }
 
     /// <summary>
     /// Compiles the rule into a delegate.
